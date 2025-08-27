@@ -785,6 +785,6 @@ def save_checkpoint(model, optimizer, epoch, metrics, is_best=False, save_dir="c
             "loss": metrics.get("loss", 0)
         }
         torch.save(checkpoint, os.path.join(save_dir, "checkpoint_best.pt"))
-        print(f"✅ Saved BEST checkpoint at epoch {epoch} (Acc={metrics['acc']:.4f})")
+        print(f"Saved BEST checkpoint at epoch {epoch} (Acc={metrics['acc']:.4f})")
 if __name__ == "__main__":
     main()
