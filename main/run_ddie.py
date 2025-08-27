@@ -150,6 +150,7 @@ def train(args, train_dataset, model, tokenizer, desc_tokenizer):
 
     global_step = 0
     tr_loss, logging_loss = 0.0, 0.0
+    best_acc = 0.0
     model.zero_grad()
     train_iterator = trange(int(args.num_train_epochs), desc="Epoch", disable=args.local_rank not in [-1, 0])
     set_seed(args)  # Added here for reproductibility (even between python 2 and 3)
@@ -249,7 +250,14 @@ def train(args, train_dataset, model, tokenizer, desc_tokenizer):
                 storage_model.restore_params()
             else:
                 results = evaluate(args, model, tokenizer, desc_tokenizer, prefix=prefix)
-
+        acc = results['acc']
+        if acc > best_acc:
+            best_acc = acc
+            output_dir = os.path.join(args.output_dir, 'best_model')
+            if not os.path.exists(output_dir):
+                os.makedirs(output_dir)
+            model_to_save = model.module if hasattr(model, 'module') else model
+            save_checkpoint(model_to_save, optimizer, epoch, results, is_best=True, save_dir=args.output_dir)
     if args.local_rank in [-1, 0]:
         tb_writer.close()
 
@@ -765,5 +773,18 @@ def main():
         '''
     return results
 
+def save_checkpoint(model, optimizer, epoch, metrics, is_best=False, save_dir="checkpoints"):
+    if is_best:
+        os.makedirs(save_dir, exist_ok=True)
+        checkpoint = {
+            "epoch": epoch,
+            "model_state_dict": model.state_dict(),
+            "optimizer_state_dict": optimizer.state_dict() if optimizer else None,
+            "acc": metrics.get("acc", 0),
+            "f1": metrics.get("f1", 0),
+            "loss": metrics.get("loss", 0)
+        }
+        torch.save(checkpoint, os.path.join(save_dir, "checkpoint_best.pt"))
+        print(f"✅ Saved BEST checkpoint at epoch {epoch} (Acc={metrics['acc']:.4f})")
 if __name__ == "__main__":
     main()
